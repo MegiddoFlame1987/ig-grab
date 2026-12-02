@@ -212,7 +212,7 @@ def analyze_content(blocks: list, known: list = (), manual: bool = False, image:
         'tresc jest dostepna dopiero po komentarzu lub w DM, a sam post jej nie zawiera. '
         'Wybierz "bez dowodu", gdy post obiecuje wyniki, zyski lub skutecznosc (np. w tradingu), '
         'a niczego nie uzasadnia.\n'
-        '"tagi": lista 3-5 krotkich tagow tematycznych po polsku (male litery, 1-2 slowa, np. "claude code", '
+        '"tagi": lista 3-4 krotkich tagow tematycznych po polsku (male litery, 1-2 slowa, np. "claude code", '
         '"prompty", "marketing"). ' + (f"Uzywaj istniejacych tagow, gdy pasuja: {list(known)}. " if known else "")
         + "Nowy tag tylko gdy zaden istniejacy nie pasuje.\n")}
     content = [*blocks, prompt] if image else [prompt, *blocks]
@@ -229,10 +229,22 @@ def analyze_content(blocks: list, known: list = (), manual: bool = False, image:
     if not isinstance(d, dict):
         return {}
     tags = d.get("tagi") if isinstance(d.get("tagi"), list) else []
-    d["tagi"] = list(dict.fromkeys(t.strip().lower() for t in tags if isinstance(t, str) and t.strip()))[:5]
+    d["tagi"] = list(dict.fromkeys(t.strip().lower() for t in tags if isinstance(t, str) and t.strip()))[:4]
     d["kategoria"] = d.get("kategoria") if d.get("kategoria") in cats else "inne"
     d["ocena"] = d.get("ocena") if d.get("ocena") in RATINGS else "czesciowo"
     return d
+
+
+def expand(text: str) -> str:
+    """Rozwiniecie krotkiej lub urwanej notatki: dopisuje kontekst i adnotacje, oryginal zostaje nietkniety."""
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        return ""
+    return _claude([{"type": "text", "text":
+        "To notatka Norberta, czesto skrot albo urwana mysl. Rozwin ja po polsku w markdown:\n"
+        "- dopisz brakujacy kontekst, definicje i nastepny krok,\n"
+        "- kazde zdanie, ktore dodajesz od siebie, zacznij od '[Claude]',\n"
+        "- zaznacz '[do sprawdzenia]', gdy czegos nie jestes pewien, nie wymyslaj faktow,\n"
+        "- max 12 punktow, bez naglowka.\n\nNOTATKA:\n" + text[:8000]}], 1500, "rozwiniecie notatki")
 
 
 def analyze(source: str, known: list = (), manual: bool = False) -> dict:
