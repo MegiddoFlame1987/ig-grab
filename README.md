@@ -3,6 +3,10 @@
 Strona nazywa sie Rhiza: korzenie wiedzy. Kategorie i 3-4 tagi nadaje Claude (tagi lacza notatki jak w Obsidianie, widok Mapa). Filtr "Napisałem" pokazuje notatki wlasne i te z wpisem w sekcji Moje.
 Notatka wlasna moze laczyc zrodla: linki (YouTube, IG, WWW) z tekstu ida do kolejki jako osobne notatki, zrzuty wgrane w formularzu tez; notatka ma sekcje Zrodla z linkami [[id]]. Opcja "rozwin" dopisuje sekcje Rozwiniecie (Claude), kazde dodane zdanie zaczyna sie od [Claude].
 
+## Sync Rhiza
+- Z rozmowy w aplikacji Claude: skill `skills/rhiza-sync` zapisuje plik do repo `rhiza-inbox` (prosto na main). Cron na serwerze co 2 min robi `git pull` do `data/inbox/`, kontener tworzy z nowych plikow notatki z rozwinieciem.
+- Z tailnetu (lokalne modele, Claude Code): `POST /api/sync` z JSON jak w formularzu; rozwiniecie domyslnie wlaczone.
+
 Instagram URL -> folder z wideo, miniaturą, opisem, transkrypcją i przepisem. Narzędzie lokalne, nie jest częścią żadnej gry.
 
 ## Setup

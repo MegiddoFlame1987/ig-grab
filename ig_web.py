@@ -403,6 +403,38 @@ def create_note(d: dict) -> str:
     return slug
 
 
+def inbox_watcher() -> None:
+    """Folder inbox/ (klon repo rhiza-inbox, aktualizowany przez cron na hoscie): kazdy nowy plik .md = notatka."""
+    box = Path(CFG["inbox"])
+    while True:
+        time.sleep(20)
+        if not box.is_dir():
+            continue
+        st = load()
+        done = set(st.get("inbox_done", []))
+        for f in sorted(box.rglob("*.md")):
+            rel = str(f.relative_to(box))
+            if rel in done or f.name.lower() == "readme.md":
+                continue
+            t = f.read_text(encoding="utf-8")
+            m = re.match(r"---\n(.*?)\n---\n(.*)", t, re.S)
+            fm = dict(re.findall(r"^(\w+): (.*)$", m.group(1), re.M)) if m else {}
+            body = (m.group(2) if m else t).strip()
+            title = re.match(r"# (.+)\n", body)
+            if title:
+                body = body[title.end():].strip()
+            try:
+                create_note({"text": body, "title": fm.get("tytul") or (title.group(1) if title else ""),
+                             "tagi": fm.get("tagi", ""), "kategoria": fm.get("kategoria", ""), "rozwin": True})
+            except Exception as e:
+                if any(x in str(e).lower() for x in FATAL_API):
+                    break  # brak srodkow: sprobuje nastepnym razem
+            with LOCK:
+                st = load()
+                st.setdefault("inbox_done", []).append(rel)
+                save(st)
+
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -489,6 +521,10 @@ class H(BaseHTTPRequestHandler):
             r = upload_image(self, n, parse_qs(urlparse(self.path).query).get("name", [""])[0])
             st, _, nid = r.partition(":")
             return self.send_json({"status": st, "id": nid})
+        if self.path == "/api/sync":  # dla modeli i Claude Code w tailnecie; to samo co /api/new, rozwiniecie domyslnie
+            d = json.loads(self.rfile.read(n).decode("utf-8"))
+            d.setdefault("rozwin", True)
+            return self.send_json({"id": create_note(d)})
         if self.path == "/api/new":
             d = json.loads(self.rfile.read(n).decode("utf-8"))
             return self.send_json({"id": create_note(d)})
@@ -521,15 +557,17 @@ def main() -> None:
     ap.add_argument("--out", default="ig_out")
     ap.add_argument("--notes", default="notes")
     ap.add_argument("--uploads", default="uploads", help="folder na wgrane zrzuty")
+    ap.add_argument("--inbox", default="inbox", help="klon repo rhiza-inbox; nowe pliki .md staja sie notatkami")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--host", default="127.0.0.1", help="adres nasluchu; w Dockerze 0.0.0.0 (port publikuj tylko na 127.0.0.1 hosta)")
     ap.add_argument("--fake", action="store_true", help="test bez Instagrama")
     a = ap.parse_args()
     ig_grab.UPLOADS = Path(a.uploads)
-    CFG.update(uploads=a.uploads, cookies=a.cookies, limit=a.limit, pause=a.pause, out=a.out, notes=a.notes,
+    CFG.update(inbox=a.inbox, uploads=a.uploads, cookies=a.cookies, limit=a.limit, pause=a.pause, out=a.out, notes=a.notes,
                fake=_fake if a.fake else None)
     ig_grab.refresh_index(Path(a.notes))
     threading.Thread(target=worker, daemon=True).start()
+    threading.Thread(target=inbox_watcher, daemon=True).start()
     print(f"http://{a.host}:{a.port}  (limit {a.limit}/dzien)")
     if not os.environ.get("ANTHROPIC_API_KEY"):
         print("UWAGA: brak ANTHROPIC_API_KEY w tym oknie - notatki beda bez tytulu, kategorii i tekstu ze slajdow.")
