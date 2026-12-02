@@ -235,6 +235,18 @@ def analyze_content(blocks: list, known: list = (), manual: bool = False, image:
     return d
 
 
+def expand(text: str) -> str:
+    """Rozwiniecie krotkiej lub urwanej notatki: dopisuje kontekst i adnotacje, oryginal zostaje nietkniety."""
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        return ""
+    return _claude([{"type": "text", "text":
+        "To notatka Norberta, czesto skrot albo urwana mysl. Rozwin ja po polsku w markdown:\n"
+        "- dopisz brakujacy kontekst, definicje i nastepny krok,\n"
+        "- kazde zdanie, ktore dodajesz od siebie, zacznij od '[Claude]',\n"
+        "- zaznacz '[do sprawdzenia]', gdy czegos nie jestes pewien, nie wymyslaj faktow,\n"
+        "- max 12 punktow, bez naglowka.\n\nNOTATKA:\n" + text[:8000]}], 1500, "rozwiniecie notatki")
+
+
 def analyze(source: str, known: list = (), manual: bool = False) -> dict:
     return analyze_content([{"type": "text", "text": "TRESC:\n" + source[:12000]}], known, manual)
 

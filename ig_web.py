@@ -182,6 +182,8 @@ details{margin-top:10px;font-size:13px}details ul{margin:6px 0;padding-left:18px
   <input id=nti placeholder="tytuł (puste = Claude nada)" style="margin-top:6px">
   <input id=ntg placeholder="tagi po przecinku (puste = Claude nada)" style="margin-top:6px">
   <select id=ntc style="margin:6px 0;width:100%;padding:7px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)"><option value="">kategoria: auto</option><option>ai</option><option>trading</option><option>przepis</option><option>biznes</option><option>dziennik</option><option>inne</option></select>
+  <label style="font-size:13px;color:var(--mut)">zrzuty do tej notatki: <input id=ntf type=file multiple accept="image/png,image/jpeg,image/webp" style="padding:4px"></label>
+  <label style="display:block;font-size:13px;margin:6px 0"><input type=checkbox id=ntx checked style="width:auto"> rozwiń i dodaj adnotacje (Claude)</label>
   <button onclick=newNote()>Zapisz notatkę</button> <small id=ntst style="color:var(--mut)"></small></details>
  <details><summary>Wgraj zrzuty ekranu</summary>
   <input id=files type=file multiple accept="image/png,image/jpeg,image/webp" style="padding:6px">
@@ -204,7 +206,7 @@ const CAT={ai:"#8b5cf6",trading:"#22c55e",przepis:"#f59e0b",biznes:"#3b82f6",dzi
 const col=c=>CAT[c]||"#9ca3af";
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const $=id=>document.getElementById(id);
-const inl=t=>esc(t).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target=_blank>$1</a>');
+const inl=t=>esc(t).replace(/\[\[([\w-]+)\]\]/g,(m,id)=>{const x=S.notes.find(n=>n.id==id);return `<a href=# onclick="pick('${id}');return false">${x?esc(x.tytul):id+" (w kolejce)"}</a>`}).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target=_blank>$1</a>');
 function md(t){let h="",ul=false,para=[];
  const fl=()=>{if(para.length){h+="<p>"+para.map(inl).join("\n")+"</p>";para=[]}};
  for(const l of t.split("\n")){let m;
@@ -249,9 +251,10 @@ function pick(id){sel=id;setView("note",true);const n=S.notes.find(x=>x.id==id);
  render();$("main").scrollTop=0}
 async function load(){try{S=await (await fetch("/api/state")).json();render();
  const s2=S.notes.map(n=>n.id+n.tagi.join()).join("|");if(s2!=sig){sig=s2;if(G||view=="map")buildGraph()}}catch(e){}}
-async function newNote(){const t=$("nt").value.trim();if(!t)return;$("ntst").textContent="zapisuję…";
- const r=await (await fetch("/api/new",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:t,title:$("nti").value,tagi:$("ntg").value,kategoria:$("ntc").value})})).json();
- $("nt").value=$("nti").value=$("ntg").value="";$("ntc").value="";$("ntst").textContent="zapisano";await load();if(r.id)pick(r.id)}
+async function newNote(){const t=$("nt").value.trim();if(!t)return;$("ntst").textContent="zapisuję…";const obrazy=[];
+ for(const f of $("ntf").files){try{const j=await (await fetch("/api/upload?name="+encodeURIComponent(f.name),{method:"POST",body:f})).json();if(j.id)obrazy.push(j.id)}catch(e){}}
+ const r=await (await fetch("/api/new",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:t,title:$("nti").value,tagi:$("ntg").value,kategoria:$("ntc").value,obrazy,rozwin:$("ntx").checked})})).json();
+ $("nt").value=$("nti").value=$("ntg").value=$("ntf").value="";$("ntc").value="";$("ntst").textContent="zapisano";await load();if(r.id)pick(r.id)}
 async function upl(files){const st=$("upst");let ok=0,dup=0,fail=0;
  for(let i=0;i<files.length;i++){st.textContent=`wysyłam ${i+1}/${files.length}…`;
   try{const j=await (await fetch("/api/upload?name="+encodeURIComponent(files[i].name),{method:"POST",body:files[i]})).json();
@@ -341,11 +344,11 @@ def upload_image(h, n: int, name: str) -> str:
         return "zly typ (PNG, JPEG lub WEBP)"
     sha = hashlib.sha256(raw).hexdigest()
     if (Path(CFG["notes"]) / f"img-{sha[:12]}.md").exists():
-        return "juz jest"
+        return "juz jest:img-" + sha[:12]
     up = Path(CFG["uploads"])
     up.mkdir(parents=True, exist_ok=True)
     if (up / f"{sha}.{ext}").exists() and f"file:{sha}.{ext}" in load()["queue"]:
-        return "juz jest"  # ten sam zrzut czeka juz w kolejce
+        return "juz jest:img-" + sha[:12]  # ten sam zrzut czeka juz w kolejce
     (up / f"{sha}.{ext}").write_bytes(raw)
     (up / f"{sha}.name").write_text(re.sub(r"[\r\n]+", " ", unquote(name))[:200], encoding="utf-8")
     job = f"file:{sha}.{ext}"
@@ -354,7 +357,7 @@ def upload_image(h, n: int, name: str) -> str:
         if job not in st["queue"]:
             st["queue"].append(job)
             save(st)
-    return "ok"
+    return "ok:img-" + sha[:12]
 
 
 def create_note(d: dict) -> str:
@@ -375,12 +378,27 @@ def create_note(d: dict) -> str:
     slug, i = f"{base}-{date.today()}", 2
     while (notes / f"{slug}.md").exists():
         slug, i = f"{base}-{date.today()}-{i}", i + 1
+    urls = list(dict.fromkeys(re.findall(r"https?://[^\s<>()\]]+", text)))
+    src = [ig_grab.shortcode(u) for u in urls] + [i for i in d.get("obrazy", []) if re.fullmatch(r"img-[0-9a-f]{12}", str(i))]
+    if urls:  # linki ida do kolejki jako osobne notatki, ta notatka linkuje do nich
+        with LOCK:
+            st = load()
+            for u in urls:
+                if u not in st["queue"] and not (notes / f"{ig_grab.shortcode(u)}.md").exists():
+                    st["queue"].append(u)
+            save(st)
+    sections = [f"## Tresc\n\n{text}\n"]
+    if src:
+        sections.append("## Zrodla\n\n" + "\n".join(f"- [[{x}]]" for x in src) + "\n")
+    if d.get("rozwin"):
+        ex = ig_grab.expand(text)
+        if ex:
+            sections.append(f"## Rozwiniecie (Claude)\n\n{ex}\n")
     fm = {"autor": "ja", "kategoria": cat, "ocena": "moja notatka", "tagi": ", ".join(tags),
-          "data_posta": str(date.today()), "pobrano": str(date.today())}
+          "zrodla": ", ".join(src), "data_posta": str(date.today()), "pobrano": str(date.today())}
     notes.mkdir(parents=True, exist_ok=True)
     (notes / f"{slug}.md").write_text(ig_grab.note_text(
-        fm, {"tytul": title, "streszczenie": an.get("streszczenie", "")}, slug,
-        [f"## Tresc\n\n{text}\n"]), encoding="utf-8")
+        fm, {"tytul": title, "streszczenie": an.get("streszczenie", "")}, slug, sections), encoding="utf-8")
     ig_grab.refresh_index(notes)
     return slug
 
@@ -468,7 +486,9 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         n = int(self.headers.get("Content-Length", 0))
         if self.path.startswith("/api/upload"):
-            return self.send_json({"status": upload_image(self, n, parse_qs(urlparse(self.path).query).get("name", [""])[0])})
+            r = upload_image(self, n, parse_qs(urlparse(self.path).query).get("name", [""])[0])
+            st, _, nid = r.partition(":")
+            return self.send_json({"status": st, "id": nid})
         if self.path == "/api/new":
             d = json.loads(self.rfile.read(n).decode("utf-8"))
             return self.send_json({"id": create_note(d)})
