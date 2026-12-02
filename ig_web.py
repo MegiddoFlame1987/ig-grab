@@ -128,7 +128,7 @@ def read_notes() -> list:
 
 
 INDEX = r"""<!doctype html><html lang=pl><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>ig-grab</title>
+<title>Rhiza</title>
 <style>
 :root{--bg:#fff;--bg2:#f5f5f7;--fg:#1d1d1f;--mut:#6e6e73;--line:#e2e2e6;--acc:#7c3aed;--accbg:#ede9fe}
 @media(prefers-color-scheme:dark){:root{--bg:#1e1e1e;--bg2:#262626;--fg:#dcddde;--mut:#8b8d90;--line:#363636;--acc:#a78bfa;--accbg:#2e2748}}
@@ -174,7 +174,7 @@ details{margin-top:10px;font-size:13px}details ul{margin:6px 0;padding-left:18px
 </style>
 <aside id=side><header>
  <div id=nokey hidden style="background:#fee2e2;color:#991b1b;padding:8px 10px;border-radius:8px;margin-bottom:10px;font-size:13px"></div>
- <h1>ig-grab <small id=quota style="font-weight:400;color:var(--mut)"></small></h1>
+ <h1>Rhiza <small id=quota style="font-weight:400;color:var(--mut)"></small></h1>
  <div id=api style="font-size:12px;color:var(--mut);margin:-2px 0 6px;cursor:help"></div>
  <div class=seg><button id=bNote class=on onclick="setView('note')">Notatka</button><button id=bMap onclick="setView('map')">Mapa</button></div>
  <details><summary>Nowa notatka (wklej tekst)</summary>
@@ -191,6 +191,7 @@ details{margin-top:10px;font-size:13px}details ul{margin:6px 0;padding-left:18px
   <button onclick=add()>Dodaj do kolejki</button>
   <div id=queue></div></details>
  <input id=q placeholder="szukaj w treści notatek" oninput=render() style="margin-top:10px">
+ <div class=seg id=who><button class=on onclick="setWho('',this)">Wszystkie</button><button onclick="setWho('moje',this)">Napisałem</button><button onclick="setWho('obce',this)">Bez mojego wpisu</button></div>
  <div class=chips id=chips></div>
 </header><div id=list></div></aside>
 <main id=main>
@@ -198,7 +199,7 @@ details{margin-top:10px;font-size:13px}details ul{margin:6px 0;padding-left:18px
  <canvas id=map hidden></canvas><div id=legend hidden></div><div id=hint hidden>kółka = notatki · szare punkty = wspólne tagi · kliknij, przeciągnij, kółko myszy = zoom</div>
 </main>
 <script>
-let S={notes:[],queue:[],log:[],used:0,limit:0},sel=null,tag="",view="note",sig="";
+let S={notes:[],queue:[],log:[],used:0,limit:0},sel=null,tag="",who="",view="note",sig="";
 const CAT={ai:"#8b5cf6",trading:"#22c55e",przepis:"#f59e0b",biznes:"#3b82f6",dziennik:"#ec4899",inne:"#9ca3af"};
 const col=c=>CAT[c]||"#9ca3af";
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -223,13 +224,15 @@ function render(){
  const q=$("q").value.toLowerCase();
  const cats=[...new Set(S.notes.map(n=>n.tag).filter(Boolean))].sort();
  $("chips").innerHTML=cats.map(t=>`<span class="chip ${t==tag?"on":""}" onclick="setTag('${esc(t)}')">${esc(t)}</span>`).join("");
- const shown=S.notes.filter(n=>(!tag||n.tag==tag)&&n.text.toLowerCase().includes(q));
+ const shown=S.notes.filter(n=>(!tag||n.tag==tag)&&(!who||(who=="moje")==mine(n))&&n.text.toLowerCase().includes(q));
  $("list").innerHTML=shown.map(n=>`<div class="item ${n.id==sel?"on":""}" onclick="pick('${esc(n.id)}')">${n.media.thumb?`<img src="${n.media.thumb}" loading=lazy alt="">`:""}<div class=it><b>${esc(n.tytul.slice(0,80))}</b><small>${esc([n.typ,n.tag,n.ocena,n.autor].filter(Boolean).join(" · "))}</small></div></div>`).join("")||'<p class=empty style="margin:20px">Brak notatek.</p>';
  $("quota").textContent=`dziś ${S.used}/${S.limit} · kolejka ${S.queue.length}`;
  const a=S.api||{wywolania:0,in:0,out:0,wg:{}};$("api").textContent=`API dziś: ${a.wywolania} wywołań · ${Math.round(a.in/1000)}k tokenów wej. · ${Math.round(a.out/1000)}k wyj.`;
  $("api").title=Object.entries(a.wg).map(([k,v])=>`${k}: ${v.wywolania} wywołań, ${v.in} wej., ${v.out} wyj.`).join("\n")||"brak wywołań dzisiaj";
  $("queue").innerHTML="<ul>"+S.queue.slice(0,6).map(u=>"<li>"+esc(u.startsWith("file:")?"zrzut ekranu":u)+"</li>").join("")+(S.queue.length>6?`<li>… i ${S.queue.length-6} więcej</li>`:"")+"</ul><ul>"+S.log.slice(-6).reverse().map(x=>"<li>"+esc(x.ts+" "+x.status)+"</li>").join("")+"</ul>";
 }
+const mine=n=>n.autor=="ja"||!!moje(n);
+function setWho(w,b){who=w;for(const x of $("who").children)x.className=x===b?"on":"";render()}
 function setTag(t){tag=tag==t?"":t;render()}
 function searchTag(t){$("q").value=t;setView("note");render()}
 function pick(id){sel=id;setView("note",true);const n=S.notes.find(x=>x.id==id);if(!n)return;

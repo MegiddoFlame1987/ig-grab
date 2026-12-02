@@ -1,4 +1,6 @@
-# ig-grab
+# Rhiza (repo ig-grab)
+
+Strona nazywa sie Rhiza: korzenie wiedzy. Kategorie i 3-4 tagi nadaje Claude (tagi lacza notatki jak w Obsidianie, widok Mapa). Filtr "Napisałem" pokazuje notatki wlasne i te z wpisem w sekcji Moje.
 
 Instagram URL -> folder z wideo, miniaturą, opisem, transkrypcją i przepisem. Narzędzie lokalne, nie jest częścią żadnej gry.
 
