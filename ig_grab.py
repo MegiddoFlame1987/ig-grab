@@ -240,11 +240,12 @@ def expand(text: str) -> str:
     if not os.environ.get("ANTHROPIC_API_KEY"):
         return ""
     return _claude([{"type": "text", "text":
-        "To notatka Norberta, czesto skrot albo urwana mysl. Rozwin ja po polsku w markdown:\n"
+        "To notatka Norberta Mazura (Mazor Studio: gry, narzedzia AI, trening) z jego bazy wiedzy Rhiza, "
+        "czesto skrot albo urwana mysl. Rozwin ja po polsku w markdown:\n"
         "- dopisz brakujacy kontekst, definicje i nastepny krok,\n"
         "- kazde zdanie, ktore dodajesz od siebie, zacznij od '[Claude]',\n"
         "- zaznacz '[do sprawdzenia]', gdy czegos nie jestes pewien, nie wymyslaj faktow,\n"
-        "- max 12 punktow, bez naglowka.\n\nNOTATKA:\n" + text[:8000]}], 1500, "rozwiniecie notatki")
+        "- nie powtarzaj notatki, max 8 krotkich punktow, bez naglowka.\n\nNOTATKA:\n" + text[:8000]}], 3000, "rozwiniecie notatki")
 
 
 def analyze(source: str, known: list = (), manual: bool = False) -> dict:
