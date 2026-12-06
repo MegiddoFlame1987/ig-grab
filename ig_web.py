@@ -170,7 +170,7 @@ details{margin-top:10px;font-size:13px}details ul{margin:6px 0;padding-left:18px
 #legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
 #hint{position:absolute;right:18px;bottom:12px;font-size:12px;color:var(--mut);pointer-events:none}
 @media(max-width:1500px){#noteView{flex-direction:column;gap:20px}#rail{width:100%;position:static}}
-@media(max-width:760px){body{flex-direction:column;height:auto}#side{width:100%}#noteView{padding:16px}}
+@media(max-width:760px){#map:not([hidden]){position:fixed;inset:0;z-index:5;background:var(--bg)}#legend:not([hidden]),#hint:not([hidden]){position:fixed;z-index:6}#mapx:not([hidden]){display:block!important}body{flex-direction:column;height:auto}#side{width:100%}#noteView{padding:16px}}
 </style>
 <aside id=side><header>
  <div id=nokey hidden style="background:#fee2e2;color:#991b1b;padding:8px 10px;border-radius:8px;margin-bottom:10px;font-size:13px"></div>
@@ -198,7 +198,7 @@ details{margin-top:10px;font-size:13px}details ul{margin:6px 0;padding-left:18px
 </header><div id=list></div></aside>
 <main id=main>
  <div id=noteView><div id=note><p class=empty>Wybierz notatkę z listy.</p></div><aside id=rail></aside></div>
- <canvas id=map hidden></canvas><div id=legend hidden></div><div id=hint hidden>kółka = notatki · szare punkty = wspólne tagi · kliknij, przeciągnij, kółko myszy = zoom</div>
+ <canvas id=map hidden></canvas><button id=mapx onclick="setView('note')" style="display:none;position:fixed;right:14px;top:14px;z-index:7">✕ lista</button><div id=legend hidden></div><div id=hint hidden>kółka = notatki · szare punkty = wspólne tagi · kliknij, przeciągnij, kółko myszy lub dwa palce = zoom</div>
 </main>
 <script>
 let S={notes:[],queue:[],log:[],used:0,limit:0},sel=null,tag="",who="",view="note",sig="";
@@ -273,16 +273,16 @@ function buildGraph(){
  Object.keys(cnt).filter(t=>cnt[t]>=2).forEach((t,i)=>{const a=i*1.7+1,o={id:"t:"+t,type:"tag",label:t,r:4+Math.min(cnt[t],8),x:Math.cos(a)*30,y:Math.sin(a)*30,vx:0,vy:0};idx[o.id]=o;nodes.push(o)});
  const edges=[];S.notes.forEach(n=>n.tagi.forEach(t=>{const b=idx["t:"+t];if(b)edges.push([idx["n:"+n.id],b])}));
  const nb=new Map(nodes.map(n=>[n,new Set([n])]));edges.forEach(([a,b])=>{nb.get(a).add(b);nb.get(b).add(a)});
- G={nodes,edges,nb};alpha=1;dirty=true;cam.auto=true;legend();if(view=="map")loop()}
+ const cats=[...new Set(S.notes.map(n=>n.tag||"inne"))];G={nodes,edges,nb,anc:Object.fromEntries(cats.map((c,i)=>[c,{x:Math.cos(i/cats.length*6.283)*260*(cats.length>1),y:Math.sin(i/cats.length*6.283)*260*(cats.length>1)*Math.min(2.2,Math.max(.6,innerHeight/innerWidth))}]))};alpha=1;dirty=true;cam.auto=true;legend();if(view=="map")loop()}
 function legend(){const cats=[...new Set(S.notes.map(n=>n.tag).filter(Boolean))];
  $("legend").innerHTML=cats.map(c=>`<span><i style="background:${col(c)}"></i>${esc(c)}</span>`).join("")}
 function step(){const N=G.nodes;
  for(let i=0;i<N.length;i++)for(let j=i+1;j<N.length;j++){
   let dx=N[j].x-N[i].x,dy=N[j].y-N[i].y,d2=dx*dx+dy*dy+.01,d=Math.sqrt(d2);
-  const f=(N[i].type=="tag"||N[j].type=="tag"?2200:4200)/d2*alpha;dx/=d;dy/=d;
+  const f=(N[i].type=="tag"||N[j].type=="tag"?3000:6000)/d2*alpha;dx/=d;dy/=d;
   N[i].vx-=dx*f;N[i].vy-=dy*f;N[j].vx+=dx*f;N[j].vy+=dy*f}
  for(const [a,b] of G.edges){let dx=b.x-a.x,dy=b.y-a.y,d=Math.sqrt(dx*dx+dy*dy)+.01,f=(d-150)*.03*alpha;dx/=d;dy/=d;a.vx+=dx*f;a.vy+=dy*f;b.vx-=dx*f;b.vy-=dy*f}
- for(const n of N){n.vx-=n.x*.012*alpha;n.vy-=n.y*.012*alpha;n.vx*=.78;n.vy*=.78;if(n!==drag){n.x+=n.vx;n.y+=n.vy}}
+ for(const n of N){const a=n.type=="note"?G.anc[n.cat||"inne"]:null,ax=a?a.x:0,ay=a?a.y:0,g=a?.03:.006;n.vx-=(n.x-ax)*g*alpha;n.vy-=(n.y-ay)*g*alpha;n.vx*=.78;n.vy*=.78;if(n!==drag){n.x+=n.vx;n.y+=n.vy}}
  alpha*=.985}
 function size(){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;
  if(cv.width!=Math.round(r.width*d)){cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);cx.setTransform(d,0,0,d,0,0);dirty=true}
@@ -290,7 +290,7 @@ function size(){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;
 function sx(n){return cam.x+n.x*cam.k}function sy(n){return cam.y+n.y*cam.k}
 function fit(){const [W,H]=size(),N=G.nodes;
  const x0=Math.min(...N.map(n=>n.x)),x1=Math.max(...N.map(n=>n.x)),y0=Math.min(...N.map(n=>n.y)),y1=Math.max(...N.map(n=>n.y));
- const k=Math.min((W-220)/Math.max(x1-x0,1),(H-180)/Math.max(y1-y0,1),4.5);
+ const m=W<700?40:220,k=Math.min((W-m)/Math.max(x1-x0,1),(H-m)/Math.max(y1-y0,1),4.5);
  cam.k=k;cam.x=W/2-(x0+x1)/2*k;cam.y=H/2-(y0+y1)/2*k;cam.set=true;dirty=true}
 function draw(){const [W,H]=size();if(!cam.set){cam.x=W/2;cam.y=H/2;cam.k=Math.min(W,H)/700;cam.set=true}
  cx.clearRect(0,0,W,H);if(!G)return;
@@ -298,16 +298,20 @@ function draw(){const [W,H]=size();if(!cam.set){cam.x=W/2;cam.y=H/2;cam.k=Math.m
  cx.lineWidth=1;
  for(const [a,b] of G.edges){const on=near&&near.has(a)&&near.has(b);cx.strokeStyle=on?css("--acc"):line;cx.globalAlpha=near&&!on?.25:1;
   cx.beginPath();cx.moveTo(sx(a),sy(a));cx.lineTo(sx(b),sy(b));cx.stroke()}
- cx.globalAlpha=1;cx.textAlign="center";
+ cx.globalAlpha=1;cx.textAlign="center";const lab=[];
  for(const n of G.nodes){const dim=near&&!near.has(n),r=Math.max(n.r*cam.k,n.type=="note"?5:3);
   cx.globalAlpha=dim?.25:1;cx.fillStyle=n.type=="note"?col(n.cat):mut;
   cx.beginPath();cx.arc(sx(n),sy(n),r+(n===hov?2:0),0,7);cx.fill();
-  if(n.type=="note"||n===hov||cam.k>.9){cx.fillStyle=n.type=="note"?fg:mut;cx.font=(n.type=="note"?"13px":"11px")+" system-ui";
-   cx.fillText(n.label.length>34?n.label.slice(0,33)+"…":n.label,sx(n),sy(n)+r+14)}}
+  if(n===hov||(near&&near.has(n))||(n.type=="note"?cam.k>1.6:(n.r>=7||cam.k>1.1)))lab.push([n,r,dim])}
+ lab.sort((a,b)=>(b[0]===hov)-(a[0]===hov)||(near?(near.has(b[0])-near.has(a[0])):0)||(b[0].type=="tag")-(a[0].type=="tag")||b[0].r-a[0].r);
+ const box=[];for(const [n,r,dim] of lab){const t=n.label.length>34?n.label.slice(0,33)+"…":n.label;cx.font=(n.type=="note"?"13px":"12px")+" system-ui";
+  const w=cx.measureText(t).width,x=sx(n)-w/2,y=sy(n)+r+3,b=[x-3,y,x+w+3,y+15];
+  if(box.some(o=>b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]))continue;box.push(b);
+  cx.globalAlpha=dim?.25:1;cx.fillStyle=n.type=="note"?fg:mut;cx.fillText(t,sx(n),y+11)}
  cx.globalAlpha=1;dirty=false}
 function loop(){if(looping)return;looping=true;
  (function f(){if(view!="map"){looping=false;return}
-  if(alpha>.01&&G){step();dirty=true;if(cam.auto!==false&&alpha<.12){fit();if(alpha<.02)cam.auto=false}}
+  if(alpha>.01&&G){step();dirty=true;if(cam.auto!==false&&alpha<.5){fit();if(alpha<.02)cam.auto=false}}
   if(dirty)draw();requestAnimationFrame(f)})()}
 function hit(e){const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;let best=null,bd=1e9;
  for(const n of G.nodes){const d=Math.hypot(sx(n)-px,sy(n)-py);if(d<Math.max(n.r*cam.k,6)+5&&d<bd){best=n;bd=d}}return best}
@@ -320,9 +324,18 @@ window.onmouseup=()=>{if(drag&&moved<4){if(drag.type=="note")pick(drag.ref.id);e
 cv.onwheel=e=>{e.preventDefault();cam.auto=false;const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top,k=Math.min(4,Math.max(.25,cam.k*(e.deltaY<0?1.12:.89)));
  cam.x=px-(px-cam.x)*k/cam.k;cam.y=py-(py-cam.y)*k/cam.k;cam.k=k;dirty=true};
 window.onresize=()=>{dirty=true};
+let tp=null;const tpt=e=>[...e.touches].map(t=>({clientX:t.clientX,clientY:t.clientY,target:cv}));
+cv.addEventListener("touchstart",e=>{if(!G)return;e.preventDefault();const t=tpt(e);cam.auto=false;
+ if(t.length==2){tp={d:Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY),k:cam.k,cx:cam.x,cy:cam.y,mx:(t[0].clientX+t[1].clientX)/2,my:(t[0].clientY+t[1].clientY)/2};drag=null;pan=null}
+ else{tp=null;const h=hit(t[0]);moved=0;hov=h;dirty=true;if(h){drag=h;alpha=Math.max(alpha,.25)}else pan={x:t[0].clientX,y:t[0].clientY,cx:cam.x,cy:cam.y}}},{passive:false});
+cv.addEventListener("touchmove",e=>{if(!G)return;e.preventDefault();const t=tpt(e);
+ if(tp&&t.length==2){const r=cv.getBoundingClientRect(),d=Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY),k=Math.min(4,Math.max(.25,tp.k*d/tp.d)),px=tp.mx-r.left,py=tp.my-r.top;
+  cam.x=px-(px-tp.cx)*k/tp.k;cam.y=py-(py-tp.cy)*k/tp.k;cam.k=k;dirty=true}
+ else if(t.length==1)window.onmousemove(t[0])},{passive:false});
+cv.addEventListener("touchend",e=>{e.preventDefault();if(e.touches.length==0){tp=null;window.onmouseup()}},{passive:false});
 
 function setView(v,keep){view=v;$("noteView").style.display=v=="note"?"flex":"none";
- for(const id of ["map","legend","hint"])$(id).hidden=v!="map";
+ for(const id of ["map","legend","hint","mapx"])$(id).hidden=v!="map";
  $("bNote").className=v=="note"?"on":"";$("bMap").className=v=="map"?"on":"";
  if(v=="map"){if(!G)buildGraph();dirty=true;loop()}}
 load();setInterval(load,10000);
