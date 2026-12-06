@@ -128,7 +128,7 @@ def read_notes() -> list:
 
 
 INDEX = r"""<!doctype html><html lang=pl><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>ig-grab</title>
+<title>Rhiza</title>
 <style>
 :root{--bg:#fff;--bg2:#f5f5f7;--fg:#1d1d1f;--mut:#6e6e73;--line:#e2e2e6;--acc:#7c3aed;--accbg:#ede9fe}
 @media(prefers-color-scheme:dark){:root{--bg:#1e1e1e;--bg2:#262626;--fg:#dcddde;--mut:#8b8d90;--line:#363636;--acc:#a78bfa;--accbg:#2e2748}}
@@ -174,7 +174,7 @@ details{margin-top:10px;font-size:13px}details ul{margin:6px 0;padding-left:18px
 </style>
 <aside id=side><header>
  <div id=nokey hidden style="background:#fee2e2;color:#991b1b;padding:8px 10px;border-radius:8px;margin-bottom:10px;font-size:13px"></div>
- <h1>ig-grab <small id=quota style="font-weight:400;color:var(--mut)"></small></h1>
+ <h1>Rhiza <small id=quota style="font-weight:400;color:var(--mut)"></small></h1>
  <div id=api style="font-size:12px;color:var(--mut);margin:-2px 0 6px;cursor:help"></div>
  <div class=seg><button id=bNote class=on onclick="setView('note')">Notatka</button><button id=bMap onclick="setView('map')">Mapa</button></div>
  <details><summary>Nowa notatka (wklej tekst)</summary>
@@ -182,6 +182,8 @@ details{margin-top:10px;font-size:13px}details ul{margin:6px 0;padding-left:18px
   <input id=nti placeholder="tytuł (puste = Claude nada)" style="margin-top:6px">
   <input id=ntg placeholder="tagi po przecinku (puste = Claude nada)" style="margin-top:6px">
   <select id=ntc style="margin:6px 0;width:100%;padding:7px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)"><option value="">kategoria: auto</option><option>ai</option><option>trading</option><option>przepis</option><option>biznes</option><option>dziennik</option><option>inne</option></select>
+  <label style="font-size:13px;color:var(--mut)">zrzuty do tej notatki: <input id=ntf type=file multiple accept="image/png,image/jpeg,image/webp" style="padding:4px"></label>
+  <label style="display:block;font-size:13px;margin:6px 0"><input type=checkbox id=ntx checked style="width:auto"> rozwiń i dodaj adnotacje (Claude)</label>
   <button onclick=newNote()>Zapisz notatkę</button> <small id=ntst style="color:var(--mut)"></small></details>
  <details><summary>Wgraj zrzuty ekranu</summary>
   <input id=files type=file multiple accept="image/png,image/jpeg,image/webp" style="padding:6px">
@@ -191,6 +193,7 @@ details{margin-top:10px;font-size:13px}details ul{margin:6px 0;padding-left:18px
   <button onclick=add()>Dodaj do kolejki</button>
   <div id=queue></div></details>
  <input id=q placeholder="szukaj w treści notatek" oninput=render() style="margin-top:10px">
+ <div class=seg id=who><button class=on onclick="setWho('',this)">Wszystkie</button><button onclick="setWho('moje',this)">Napisałem</button><button onclick="setWho('obce',this)">Bez mojego wpisu</button></div>
  <div class=chips id=chips></div>
 </header><div id=list></div></aside>
 <main id=main>
@@ -198,12 +201,12 @@ details{margin-top:10px;font-size:13px}details ul{margin:6px 0;padding-left:18px
  <canvas id=map hidden></canvas><div id=legend hidden></div><div id=hint hidden>kółka = notatki · szare punkty = wspólne tagi · kliknij, przeciągnij, kółko myszy = zoom</div>
 </main>
 <script>
-let S={notes:[],queue:[],log:[],used:0,limit:0},sel=null,tag="",view="note",sig="";
+let S={notes:[],queue:[],log:[],used:0,limit:0},sel=null,tag="",who="",view="note",sig="";
 const CAT={ai:"#8b5cf6",trading:"#22c55e",przepis:"#f59e0b",biznes:"#3b82f6",dziennik:"#ec4899",inne:"#9ca3af"};
 const col=c=>CAT[c]||"#9ca3af";
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const $=id=>document.getElementById(id);
-const inl=t=>esc(t).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target=_blank>$1</a>');
+const inl=t=>esc(t).replace(/\[\[([\w-]+)\]\]/g,(m,id)=>{const x=S.notes.find(n=>n.id==id);return `<a href=# onclick="pick('${id}');return false">${x?esc(x.tytul):id+" (w kolejce)"}</a>`}).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target=_blank>$1</a>');
 function md(t){let h="",ul=false,para=[];
  const fl=()=>{if(para.length){h+="<p>"+para.map(inl).join("\n")+"</p>";para=[]}};
  for(const l of t.split("\n")){let m;
@@ -223,13 +226,15 @@ function render(){
  const q=$("q").value.toLowerCase();
  const cats=[...new Set(S.notes.map(n=>n.tag).filter(Boolean))].sort();
  $("chips").innerHTML=cats.map(t=>`<span class="chip ${t==tag?"on":""}" onclick="setTag('${esc(t)}')">${esc(t)}</span>`).join("");
- const shown=S.notes.filter(n=>(!tag||n.tag==tag)&&n.text.toLowerCase().includes(q));
+ const shown=S.notes.filter(n=>(!tag||n.tag==tag)&&(!who||(who=="moje")==mine(n))&&n.text.toLowerCase().includes(q));
  $("list").innerHTML=shown.map(n=>`<div class="item ${n.id==sel?"on":""}" onclick="pick('${esc(n.id)}')">${n.media.thumb?`<img src="${n.media.thumb}" loading=lazy alt="">`:""}<div class=it><b>${esc(n.tytul.slice(0,80))}</b><small>${esc([n.typ,n.tag,n.ocena,n.autor].filter(Boolean).join(" · "))}</small></div></div>`).join("")||'<p class=empty style="margin:20px">Brak notatek.</p>';
  $("quota").textContent=`dziś ${S.used}/${S.limit} · kolejka ${S.queue.length}`;
  const a=S.api||{wywolania:0,in:0,out:0,wg:{}};$("api").textContent=`API dziś: ${a.wywolania} wywołań · ${Math.round(a.in/1000)}k tokenów wej. · ${Math.round(a.out/1000)}k wyj.`;
  $("api").title=Object.entries(a.wg).map(([k,v])=>`${k}: ${v.wywolania} wywołań, ${v.in} wej., ${v.out} wyj.`).join("\n")||"brak wywołań dzisiaj";
  $("queue").innerHTML="<ul>"+S.queue.slice(0,6).map(u=>"<li>"+esc(u.startsWith("file:")?"zrzut ekranu":u)+"</li>").join("")+(S.queue.length>6?`<li>… i ${S.queue.length-6} więcej</li>`:"")+"</ul><ul>"+S.log.slice(-6).reverse().map(x=>"<li>"+esc(x.ts+" "+x.status)+"</li>").join("")+"</ul>";
 }
+const mine=n=>n.autor=="ja"||!!moje(n);
+function setWho(w,b){who=w;for(const x of $("who").children)x.className=x===b?"on":"";render()}
 function setTag(t){tag=tag==t?"":t;render()}
 function searchTag(t){$("q").value=t;setView("note");render()}
 function pick(id){sel=id;setView("note",true);const n=S.notes.find(x=>x.id==id);if(!n)return;
@@ -246,9 +251,10 @@ function pick(id){sel=id;setView("note",true);const n=S.notes.find(x=>x.id==id);
  render();$("main").scrollTop=0}
 async function load(){try{S=await (await fetch("/api/state")).json();render();
  const s2=S.notes.map(n=>n.id+n.tagi.join()).join("|");if(s2!=sig){sig=s2;if(G||view=="map")buildGraph()}}catch(e){}}
-async function newNote(){const t=$("nt").value.trim();if(!t)return;$("ntst").textContent="zapisuję…";
- const r=await (await fetch("/api/new",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:t,title:$("nti").value,tagi:$("ntg").value,kategoria:$("ntc").value})})).json();
- $("nt").value=$("nti").value=$("ntg").value="";$("ntc").value="";$("ntst").textContent="zapisano";await load();if(r.id)pick(r.id)}
+async function newNote(){const t=$("nt").value.trim();if(!t)return;$("ntst").textContent="zapisuję…";const obrazy=[];
+ for(const f of $("ntf").files){try{const j=await (await fetch("/api/upload?name="+encodeURIComponent(f.name),{method:"POST",body:f})).json();if(j.id)obrazy.push(j.id)}catch(e){}}
+ const r=await (await fetch("/api/new",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:t,title:$("nti").value,tagi:$("ntg").value,kategoria:$("ntc").value,obrazy,rozwin:$("ntx").checked})})).json();
+ $("nt").value=$("nti").value=$("ntg").value=$("ntf").value="";$("ntc").value="";$("ntst").textContent="zapisano";await load();if(r.id)pick(r.id)}
 async function upl(files){const st=$("upst");let ok=0,dup=0,fail=0;
  for(let i=0;i<files.length;i++){st.textContent=`wysyłam ${i+1}/${files.length}…`;
   try{const j=await (await fetch("/api/upload?name="+encodeURIComponent(files[i].name),{method:"POST",body:files[i]})).json();
@@ -338,11 +344,11 @@ def upload_image(h, n: int, name: str) -> str:
         return "zly typ (PNG, JPEG lub WEBP)"
     sha = hashlib.sha256(raw).hexdigest()
     if (Path(CFG["notes"]) / f"img-{sha[:12]}.md").exists():
-        return "juz jest"
+        return "juz jest:img-" + sha[:12]
     up = Path(CFG["uploads"])
     up.mkdir(parents=True, exist_ok=True)
     if (up / f"{sha}.{ext}").exists() and f"file:{sha}.{ext}" in load()["queue"]:
-        return "juz jest"  # ten sam zrzut czeka juz w kolejce
+        return "juz jest:img-" + sha[:12]  # ten sam zrzut czeka juz w kolejce
     (up / f"{sha}.{ext}").write_bytes(raw)
     (up / f"{sha}.name").write_text(re.sub(r"[\r\n]+", " ", unquote(name))[:200], encoding="utf-8")
     job = f"file:{sha}.{ext}"
@@ -351,7 +357,7 @@ def upload_image(h, n: int, name: str) -> str:
         if job not in st["queue"]:
             st["queue"].append(job)
             save(st)
-    return "ok"
+    return "ok:img-" + sha[:12]
 
 
 def create_note(d: dict) -> str:
@@ -372,14 +378,61 @@ def create_note(d: dict) -> str:
     slug, i = f"{base}-{date.today()}", 2
     while (notes / f"{slug}.md").exists():
         slug, i = f"{base}-{date.today()}-{i}", i + 1
+    urls = list(dict.fromkeys(re.findall(r"https?://[^\s<>()\]]+", text)))
+    src = [ig_grab.shortcode(u) for u in urls] + [i for i in d.get("obrazy", []) if re.fullmatch(r"img-[0-9a-f]{12}", str(i))]
+    if urls:  # linki ida do kolejki jako osobne notatki, ta notatka linkuje do nich
+        with LOCK:
+            st = load()
+            for u in urls:
+                if u not in st["queue"] and not (notes / f"{ig_grab.shortcode(u)}.md").exists():
+                    st["queue"].append(u)
+            save(st)
+    sections = [f"## Tresc\n\n{text}\n"]
+    if src:
+        sections.append("## Zrodla\n\n" + "\n".join(f"- [[{x}]]" for x in src) + "\n")
+    if d.get("rozwin"):
+        ex = ig_grab.expand(text)
+        if ex:
+            sections.append(f"## Rozwiniecie (Claude)\n\n{ex}\n")
     fm = {"autor": "ja", "kategoria": cat, "ocena": "moja notatka", "tagi": ", ".join(tags),
-          "data_posta": str(date.today()), "pobrano": str(date.today())}
+          "zrodla": ", ".join(src), "data_posta": str(date.today()), "pobrano": str(date.today())}
     notes.mkdir(parents=True, exist_ok=True)
     (notes / f"{slug}.md").write_text(ig_grab.note_text(
-        fm, {"tytul": title, "streszczenie": an.get("streszczenie", "")}, slug,
-        [f"## Tresc\n\n{text}\n"]), encoding="utf-8")
+        fm, {"tytul": title, "streszczenie": an.get("streszczenie", "")}, slug, sections), encoding="utf-8")
     ig_grab.refresh_index(notes)
     return slug
+
+
+def inbox_watcher() -> None:
+    """Folder inbox/ (klon repo rhiza-inbox, aktualizowany przez cron na hoscie): kazdy nowy plik .md = notatka."""
+    box = Path(CFG["inbox"])
+    while True:
+        time.sleep(20)
+        if not box.is_dir():
+            continue
+        st = load()
+        done = set(st.get("inbox_done", []))
+        for f in sorted(box.rglob("*.md")):
+            rel = str(f.relative_to(box))
+            if rel in done or f.name.lower() == "readme.md":
+                continue
+            t = f.read_text(encoding="utf-8")
+            m = re.match(r"---\n(.*?)\n---\n(.*)", t, re.S)
+            fm = dict(re.findall(r"^(\w+): (.*)$", m.group(1), re.M)) if m else {}
+            body = (m.group(2) if m else t).strip()
+            title = re.match(r"# (.+)\n", body)
+            if title:
+                body = body[title.end():].strip()
+            try:
+                create_note({"text": body, "title": fm.get("tytul") or (title.group(1) if title else ""),
+                             "tagi": fm.get("tagi", ""), "kategoria": fm.get("kategoria", ""), "rozwin": True})
+            except Exception as e:
+                if any(x in str(e).lower() for x in FATAL_API):
+                    break  # brak srodkow: sprobuje nastepnym razem
+            with LOCK:
+                st = load()
+                st.setdefault("inbox_done", []).append(rel)
+                save(st)
 
 
 class H(BaseHTTPRequestHandler):
@@ -465,7 +518,13 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         n = int(self.headers.get("Content-Length", 0))
         if self.path.startswith("/api/upload"):
-            return self.send_json({"status": upload_image(self, n, parse_qs(urlparse(self.path).query).get("name", [""])[0])})
+            r = upload_image(self, n, parse_qs(urlparse(self.path).query).get("name", [""])[0])
+            st, _, nid = r.partition(":")
+            return self.send_json({"status": st, "id": nid})
+        if self.path == "/api/sync":  # dla modeli i Claude Code w tailnecie; to samo co /api/new, rozwiniecie domyslnie
+            d = json.loads(self.rfile.read(n).decode("utf-8"))
+            d.setdefault("rozwin", True)
+            return self.send_json({"id": create_note(d)})
         if self.path == "/api/new":
             d = json.loads(self.rfile.read(n).decode("utf-8"))
             return self.send_json({"id": create_note(d)})
@@ -498,15 +557,17 @@ def main() -> None:
     ap.add_argument("--out", default="ig_out")
     ap.add_argument("--notes", default="notes")
     ap.add_argument("--uploads", default="uploads", help="folder na wgrane zrzuty")
+    ap.add_argument("--inbox", default="inbox", help="klon repo rhiza-inbox; nowe pliki .md staja sie notatkami")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--host", default="127.0.0.1", help="adres nasluchu; w Dockerze 0.0.0.0 (port publikuj tylko na 127.0.0.1 hosta)")
     ap.add_argument("--fake", action="store_true", help="test bez Instagrama")
     a = ap.parse_args()
     ig_grab.UPLOADS = Path(a.uploads)
-    CFG.update(uploads=a.uploads, cookies=a.cookies, limit=a.limit, pause=a.pause, out=a.out, notes=a.notes,
+    CFG.update(inbox=a.inbox, uploads=a.uploads, cookies=a.cookies, limit=a.limit, pause=a.pause, out=a.out, notes=a.notes,
                fake=_fake if a.fake else None)
     ig_grab.refresh_index(Path(a.notes))
     threading.Thread(target=worker, daemon=True).start()
+    threading.Thread(target=inbox_watcher, daemon=True).start()
     print(f"http://{a.host}:{a.port}  (limit {a.limit}/dzien)")
     if not os.environ.get("ANTHROPIC_API_KEY"):
         print("UWAGA: brak ANTHROPIC_API_KEY w tym oknie - notatki beda bez tytulu, kategorii i tekstu ze slajdow.")
