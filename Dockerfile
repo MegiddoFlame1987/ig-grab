@@ -6,6 +6,7 @@ RUN pip install --no-cache-dir yt-dlp faster-whisper anthropic "av<17" trafilatu
 
 WORKDIR /app
 COPY ig_grab.py ig_web.py ./
+COPY web ./web
 
 # dane (notes/, ig_out/, ig_state.json, cookies.txt, model Whisper) leza w wolumenie /data
 RUN useradd -m -u 1000 app && mkdir -p /data && chown app /data

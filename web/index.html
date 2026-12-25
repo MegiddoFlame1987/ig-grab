@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#121216" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+<meta name="robots" content="noindex">
+<title>Keeper</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Keeper">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<nav id="rail" aria-label="Nawigacja">
+  <a class="brand" href="#/"><img src="/icon.svg" alt=""><span>Keeper</span></a>
+  <button class="add-btn" data-act="add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Dodaj</span></button>
+  <a class="nav" data-view="lib" href="#/"><svg viewBox="0 0 24 24"><path d="M4 5h6v14H4zM14 5h6v6h-6zM14 15h6v4h-6z"/></svg><span>Biblioteka</span></a>
+  <a class="nav" data-view="map" href="#/mapa"><svg viewBox="0 0 24 24"><circle cx="6" cy="7" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="17" r="2.5"/><path d="M8 8l3 7M16 8l-3 7M8.5 7H15.5"/></svg><span>Mapa</span></a>
+  <a class="nav" data-view="queue" href="#/kolejka"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="16" r="3"/></svg><span>Kolejka</span><b class="badge" id="qbadge" hidden></b></a>
+  <div class="rail-foot" id="railStat"></div>
+</nav>
+
+<div id="app">
+  <div id="warn" hidden></div>
+
+  <section id="v-lib" class="view">
+    <header class="bar">
+      <h1 class="m-only">Keeper</h1>
+      <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>
+        <input id="q" type="search" placeholder="Szukaj w notatkach" autocomplete="off"></label>
+    </header>
+    <div class="filters">
+      <div class="chips" id="cats"></div>
+      <div class="seg" id="who">
+        <button data-who="" class="on">Wszystkie</button><button data-who="moje">Moje</button><button data-who="obce">Bez mojego wpisu</button>
+      </div>
+    </div>
+    <p class="count" id="count"></p>
+    <div id="grid" class="grid"></div>
+  </section>
+
+  <section id="v-note" class="view" hidden>
+    <header class="bar sticky">
+      <button class="icon" data-act="back" aria-label="Wróć"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <span class="bar-title" id="nTitle"></span>
+      <a class="icon" id="nSrc" target="_blank" rel="noopener" aria-label="Źródło" hidden><svg viewBox="0 0 24 24"><path d="M14 5h5v5M19 5l-8 8M18 14v5H5V6h5"/></svg></a>
+    </header>
+    <div class="note-wrap">
+      <article id="note"></article>
+      <aside id="side"></aside>
+    </div>
+  </section>
+
+  <section id="v-map" class="view" hidden>
+    <canvas id="map"></canvas>
+    <div id="legend"></div>
+    <div id="hint">kółka = notatki · szare = wspólne tagi · przeciągnij, kółko myszy lub dwa palce = zoom</div>
+  </section>
+
+  <section id="v-queue" class="view" hidden>
+    <header class="bar"><h1>Kolejka</h1></header>
+    <div class="stats" id="stats"></div>
+    <h2 class="sec">Czeka</h2><ul class="rows" id="qlist"></ul>
+    <h2 class="sec">Ostatnio</h2><ul class="rows" id="qlog"></ul>
+  </section>
+</div>
+
+<nav id="tabs" aria-label="Nawigacja">
+  <a data-view="lib" href="#/"><svg viewBox="0 0 24 24"><path d="M4 5h6v14H4zM14 5h6v6h-6zM14 15h6v4h-6z"/></svg><span>Biblioteka</span></a>
+  <a data-view="map" href="#/mapa"><svg viewBox="0 0 24 24"><circle cx="6" cy="7" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="17" r="2.5"/><path d="M8 8l3 7M16 8l-3 7M8.5 7H15.5"/></svg><span>Mapa</span></a>
+  <button class="fab" data-act="add" aria-label="Dodaj"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <a data-view="queue" href="#/kolejka"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="16" r="3"/></svg><span>Kolejka</span><b class="badge" id="qbadge2" hidden></b></a>
+  <a href="#/" data-act="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg><span>Szukaj</span></a>
+</nav>
+
+<div id="sheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetT">
+  <div class="sheet-card" id="drop">
+    <div class="grab"></div>
+    <header><h2 id="sheetT">Dodaj do Keepera</h2><button class="icon" data-act="close" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+    <textarea id="in" placeholder="Wklej link, kilka linków albo tekst. Zrzut ekranu: Ctrl+V albo przycisk niżej."></textarea>
+    <div id="thumbs" class="thumbs"></div>
+    <div class="row">
+      <label class="ghost"><input id="file" type="file" multiple accept="image/png,image/jpeg,image/webp" hidden>
+        <svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M20 16l-5-5-8 8"/></svg>Zrzut</label>
+      <button class="ghost" data-act="more" id="moreBtn">Opcje</button>
+      <span class="detect" id="detect"></span>
+    </div>
+    <div id="more" hidden>
+      <input id="ti" placeholder="Tytuł (puste = Claude nada)">
+      <input id="tg" placeholder="Tagi po przecinku (puste = Claude nada)">
+      <select id="tc"><option value="">Kategoria: auto</option><option>ai</option><option>trading</option><option>przepis</option><option>biznes</option><option>dziennik</option><option>inne</option></select>
+      <label class="check"><input type="checkbox" id="tx" checked> Rozwiń i dodaj adnotacje (Claude)</label>
+    </div>
+    <button class="primary" id="go" data-act="submit" disabled>Dodaj</button>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="/app.js"></script>
+</body>
+</html>
