@@ -240,7 +240,7 @@ def expand(text: str) -> str:
     if not os.environ.get("ANTHROPIC_API_KEY"):
         return ""
     return _claude([{"type": "text", "text":
-        "To notatka Norberta Mazura (Mazor Studio: gry, narzedzia AI, trening) z jego bazy wiedzy Rhiza, "
+        "To notatka Norberta Mazura (Mazor Studio: gry, narzedzia AI, trening) z jego bazy wiedzy Keeper, "
         "czesto skrot albo urwana mysl. Rozwin ja po polsku w markdown:\n"
         "- dopisz brakujacy kontekst, definicje i nastepny krok,\n"
         "- kazde zdanie, ktore dodajesz od siebie, zacznij od '[Claude]',\n"

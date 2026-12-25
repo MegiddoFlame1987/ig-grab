@@ -1,6 +1,15 @@
-# Rhiza (repo ig-grab)
+# Keeper (repo ig-grab)
 
-Strona nazywa sie Rhiza: korzenie wiedzy. Kategorie i 3-4 tagi nadaje Claude (tagi lacza notatki jak w Obsidianie, widok Mapa). Filtr "Napisałem" pokazuje notatki wlasne i te z wpisem w sekcji Moje.
+Aplikacja nazywa sie Keeper (wczesniej strona "Rhiza", nazwa zmieniona, zeby nie mylic z modelem Rhiza na serwerze).
+Keeper zbiera linki, zrzuty i notatki, porzadkuje je i laczy tagami.
+
+## Aplikacja (web/)
+Pliki w `web/`: `index.html`, `app.js`, `app.css`, `sw.js`, `manifest.webmanifest`, ikony. Serwuje je `ig_web.py`, API bez zmian.
+- Widoki: Biblioteka (karty, kategorie, filtr Moje), Notatka, Mapa, Kolejka. Routing w `#`, przycisk Wstecz dziala.
+- Jeden przycisk Dodaj: sam rozpoznaje, czy wklejono linki (kolejka), tekst (notatka) czy zrzuty (Ctrl+V, przeciagnij, przycisk).
+- PWA: przez `tailscale serve` (HTTPS) mozna dodac do ekranu telefonu. Na Androidzie Keeper pojawia sie w menu Udostepnij:
+  link z Instagrama czy YouTube otwiera arkusz Dodaj z wklejonym linkiem.
+Kategorie i 3-4 tagi nadaje Claude. Kategorie i 3-4 tagi nadaje Claude (tagi lacza notatki jak w Obsidianie, widok Mapa). Filtr "Napisałem" pokazuje notatki wlasne i te z wpisem w sekcji Moje.
 Notatka wlasna moze laczyc zrodla: linki (YouTube, IG, WWW) z tekstu ida do kolejki jako osobne notatki, zrzuty wgrane w formularzu tez; notatka ma sekcje Zrodla z linkami [[id]]. Opcja "rozwin" dopisuje sekcje Rozwiniecie (Claude), kazde dodane zdanie zaczyna sie od [Claude].
 
 ## Sync Rhiza
