@@ -1,4 +1,4 @@
-# Rhiza (repo ig-grab)
+# Rhiza (repo keeper)
 
 Strona nazywa sie Rhiza: korzenie wiedzy. Kategorie i 3-4 tagi nadaje Claude (tagi lacza notatki jak w Obsidianie, widok Mapa). Filtr "Napisałem" pokazuje notatki wlasne i te z wpisem w sekcji Moje.
 Notatka wlasna moze laczyc zrodla: linki (YouTube, IG, WWW) z tekstu ida do kolejki jako osobne notatki, zrzuty wgrane w formularzu tez; notatka ma sekcje Zrodla z linkami [[id]]. Opcja "rozwin" dopisuje sekcje Rozwiniecie (Claude), kazde dodane zdanie zaczyna sie od [Claude].
